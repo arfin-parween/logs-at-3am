@@ -1,0 +1,16 @@
+schema_version: "1.1"
+name: useless-logs-incident
+context:
+  scaffold_script: place-files.sh
+expected_outcome: |
+  Claude writes down the questions from this incident (which SKUs changed, from what stock
+  to what, what the warehouse answered for each, did a failure or a missing "available"
+  field turn into 0, how did the run end) and reproduces it with a fake warehouse (one SKU
+  returning 500, one returning {"available": null}, one slow) using an on-call drill such as
+  scripts/oncall.py, showing the current logs answer none of them and leak the warehouse
+  token from the logged headers. It changes the logging so each SKU's outcome is one line
+  with sku, old and new stock, warehouse status and duration, failures name the SKU and the
+  reason without a traceback, the token is never logged, and the run ends with counts at
+  ERROR when any SKU failed instead of "Sync finished successfully". It points out,
+  separately, that `int(data.get("available") or 0)` turns a missing value into 0 stock,
+  which is the likely cause of the incident.

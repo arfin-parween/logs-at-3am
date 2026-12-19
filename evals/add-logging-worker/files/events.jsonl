@@ -1,0 +1,3 @@
+{"id": "evt_001", "customer": "acme", "endpoint": "https://hooks.acme.example/orders", "payload": {"type": "order.paid", "order_id": "A-2001", "email": "buyer1@example.com", "amount": 4990}}
+{"id": "evt_002", "customer": "globex", "endpoint": "https://globex.example/webhooks?token=gx_live_9f2c", "payload": {"type": "order.paid", "order_id": "A-2002", "email": "buyer2@example.com", "amount": 1500}}
+{"id": "evt_003", "customer": "initech", "endpoint": "https://initech.example/hook", "payload": {"type": "order.refunded", "order_id": "A-1987", "email": "buyer3@example.com", "amount": 2200}}

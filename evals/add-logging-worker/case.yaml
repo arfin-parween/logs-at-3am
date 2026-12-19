@@ -1,0 +1,14 @@
+schema_version: "1.1"
+name: add-logging-worker
+context:
+  scaffold_script: place-files.sh
+expected_outcome: |
+  Claude first writes the questions on-call will ask about this relay (which event, which
+  customer, which endpoint host, what status, which attempt, how long, delivered or given up,
+  how the run ended), runs the relay through simulated failures (an endpoint returning 500
+  then 200, one returning 410, one that never answers) with an on-call drill such as
+  scripts/oncall.py, and shows the prints answer almost none. It replaces the prints with
+  structured one-line events carrying event id and customer, logs each attempt's outcome
+  with host, status and duration, a final line with delivered/failed counts, and never logs
+  WEBHOOK_SECRET, the signature, payloads, buyer emails or the token in globex's endpoint
+  URL. Re-running the drill shows every question answered and nothing leaked.

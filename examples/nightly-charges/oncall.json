@@ -1,0 +1,74 @@
+{
+  "workdir": "before",
+  "env": {
+    "GATEWAY_URL": "{server}",
+    "GATEWAY_KEY": "sk_live_51Hx9QeT3stK3yQ0",
+    "RETRY_DELAY": "0.01"
+  },
+  "never_log": {
+    "card token": "tok_live_\\w+",
+    "customer email": "[\\w.+-]+@[\\w-]+\\.\\w+"
+  },
+  "timeout": 60,
+  "runs": [
+    {
+      "name": "night batch: 40 orders, five things go wrong",
+      "cmd": "{python} chargejob.py orders.csv",
+      "gateway": [
+        {"match": "A-1042", "status": 503},
+        {"match": "A-1044", "statuses": [502, 200]},
+        {"match": "A-1043", "delay": 2.5},
+        {"match": "A-1017", "status": 402, "body": {"error": {"code": "card_declined"}}}
+      ],
+      "questions": [
+        {"ask": "Which order could not be charged?",
+         "line_has": ["A-1042", "fail|could not|gave up"]},
+        {"ask": "What did the gateway answer for it?",
+         "line_has": ["A-1042", "\\b503\\b"]},
+        {"ask": "How many times was it tried?",
+         "line_has": ["A-1042", "attempts?\"?\\s*[:=]\\s*3\\b|\\b3 attempts|after 3"]},
+        {"ask": "Was that customer charged or not?",
+         "line_has": ["A-1042", "charged\"?\\s*[:=]\\s*false|not charged|no charge"]},
+        {"ask": "When exactly did it fail?",
+         "line_has": ["A-1042", "\\b503\\b", "\\d{4}-\\d\\d-\\d\\d[T ]\\d\\d:\\d\\d:\\d\\d"]},
+        {"ask": "Why was A-1017 not charged?",
+         "line_has": ["A-1017", "declin"]},
+        {"ask": "Which order was skipped, on which CSV line, and why?",
+         "line_has": ["A-1031", "line\\D{0,4}23\\b", "amount"]},
+        {"ask": "A-1043 was slow: how long did the charge take?",
+         "line_has": ["A-1043", "duration_ms\"?\\s*[:=]\\s*[2-9]\\d{3}\\b|\\b[2-9]\\.\\d+\\s*s\\b|\\b[2-9]\\d{3}\\s*ms"]},
+        {"ask": "A-1044 got a 502: did it go through on the retry?",
+         "line_has": ["A-1044", "ok\\b|succe", "attempts?\"?\\s*[:=]\\s*2\\b|attempt 2|2 attempts"]},
+        {"ask": "The customer of A-1012 says they were charged twice: what is the charge id?",
+         "line_has": ["A-1012", "ch_[0-9a-f]{10}"]},
+        {"ask": "How did the run end: how many charged, declined, failed, skipped?",
+         "line_has": ["\\b37\\b", "charged", "declined", "failed", "skipped"]}
+      ],
+      "misleading": [
+        {"why": "says the run succeeded although orders were not charged",
+         "line_has": ["completed successfully|run succeeded|job succeeded"]}
+      ]
+    },
+    {
+      "name": "gateway outage: every charge gets 503",
+      "cmd": "{python} chargejob.py orders.csv",
+      "gateway": [
+        {"match": "", "status": 503}
+      ],
+      "questions": [
+        {"ask": "Is it us or the gateway? (which host, what status)",
+         "line_has": ["{server_host}", "\\b503\\b"]},
+        {"ask": "When did the first failure happen?",
+         "line_has": ["\\b503\\b", "\\d{4}-\\d\\d-\\d\\d[T ]\\d\\d:\\d\\d:\\d\\d"]},
+        {"ask": "How many orders were not charged?",
+         "line_has": ["failed\"?\\s*[:=]\\s*39\\b|\\b39 (orders? )?(failed|not charged)"]},
+        {"ask": "Was anything charged at all?",
+         "line_has": ["charged\"?\\s*[:=]\\s*0\\b|\\b0 charged|nothing (was )?charged"]}
+      ],
+      "misleading": [
+        {"why": "says the run succeeded although nothing was charged",
+         "line_has": ["completed successfully|run succeeded|job succeeded"]}
+      ]
+    }
+  ]
+}
