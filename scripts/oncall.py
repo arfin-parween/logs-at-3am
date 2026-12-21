@@ -54,6 +54,7 @@ import json
 import os
 import re
 import shutil
+import signal
 import socketserver
 import subprocess
 import sys
@@ -140,6 +141,28 @@ def fill(text, ph):
     return text
 
 
+def run_shell(cmd, timeout, **kw):
+    """Like subprocess.run(cmd, shell=True), but a timeout also ends the program, not only the shell that started it."""
+    kw.setdefault("stdout", subprocess.PIPE)
+    kw.setdefault("stderr", subprocess.PIPE)
+    p = subprocess.Popen(cmd, shell=True, stdin=subprocess.DEVNULL, start_new_session=True, **kw)
+    try:
+        out, err = p.communicate(timeout=timeout)
+    except BaseException as e:
+        if os.name == "nt":
+            subprocess.run(["taskkill", "/T", "/F", "/PID", str(p.pid)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        else:
+            try:
+                os.killpg(p.pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+        out, err = p.communicate()
+        if isinstance(e, subprocess.TimeoutExpired):
+            raise subprocess.TimeoutExpired(cmd, timeout, out, err) from None
+        raise
+    return subprocess.CompletedProcess(cmd, p.returncode, out, err)
+
+
 def run_one(run, cfg, workdir, ph):
     tmp = tempfile.mkdtemp(prefix="oncall-")
     work = os.path.join(tmp, "work")
@@ -171,8 +194,7 @@ def run_one(run, cfg, workdir, ph):
     cmd = fill(run["cmd"], ph)
     start = time.time()
     try:
-        p = subprocess.run(cmd, shell=True, cwd=work, env=env, capture_output=True, timeout=timeout,
-                           stdin=subprocess.DEVNULL)
+        p = run_shell(cmd, cwd=work, env=env, timeout=timeout)
         out, err, code, hung = p.stdout, p.stderr, p.returncode, False
     except subprocess.TimeoutExpired as e:
         out, err, code, hung = e.stdout or b"", e.stderr or b"", None, True
