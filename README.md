@@ -109,6 +109,10 @@ For one project only, clone it into `.claude/skills/logs-at-3am` inside that pro
 - A regex match isn't proof the line answers the question. The skill reads every matching line with `--show`.
 - It makes the logs answer questions. It doesn't set up log shipping, retention, dashboards or alerts.
 
+## Contributing
+
+Contributions are welcome, including your first one. [CONTRIBUTING.md](CONTRIBUTING.md) shows how to set up and check a change.
+
 ## License
 
 MIT
